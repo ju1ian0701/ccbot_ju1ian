@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.326
+▝▜██████▀  Sonnet 5.5 · API Usage Billing
+ ▝▝   ▝▝   /tmp/ccbot-selfcheck-0kimxq3o
+
+
+❯ /model
+  ⎿  Kept model as Sonnet 5.5
+
+❯ Reply with exactly: ok
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✶ Brewing…
+  ⎿  Tip: Use /color and /rename to tell your sessions apart
+                  tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and reattach for focus tracking
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  🤖 Sonnet 5.5 | 📁 ccbot-selfcheck-0kimxq3o | ⚡️ - · - tokens
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← 2 agents

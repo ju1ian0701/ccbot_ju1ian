@@ -3,6 +3,7 @@
 import pytest
 
 from ccbot.terminal_parser import (
+    BUSY_STATUS,
     extract_bash_output,
     extract_interactive_content,
     is_interactive_ui,
@@ -57,6 +58,141 @@ class TestParseStatusLine:
     def test_false_positive_bullet(self, chrome: str):
         """· in regular output must NOT be detected as status."""
         pane = f"· bullet point one\n· bullet point two\nsome result\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    _NOTICE = " " * 100 + "◐ medium · /effort"
+    _CUT_NOTICE = (
+        "  tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and re…"
+    )
+    _TIP = "  ⎿ \xa0Tip: Use /color and /rename to tell your sessions apart"
+    _SEPARATOR = "─" * 40
+    _BUSY_CHROME = (
+        f"{_SEPARATOR}\n❯ \n{_SEPARATOR}\n"
+        "  [Opus 4.6] Context: 50%\n"
+        "  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← 2 agents\n"
+    )
+
+    # ── service rows between the status line and the separator ──
+
+    def test_notice_row_between_status_and_chrome(self, chrome: str):
+        """A right-aligned notice under the status line is skipped."""
+        pane = f"output\n✢ Befuddling…\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) == "Befuddling…"
+
+    def test_notice_row_and_blank_line(self, chrome: str):
+        pane = f"output\n✻ Computing… (2s · ↓ 28 tokens)\n\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) == "Computing… (2s · ↓ 28 tokens)"
+
+    def test_tip_row_between_status_and_chrome(self, chrome: str):
+        """The tip row under the spinner is skipped."""
+        pane = f"output\n✶ Brewing…\n{self._TIP}\n{chrome}"
+        assert parse_status_line(pane) == "Brewing…"
+
+    def test_tip_row_and_notice_row(self, chrome: str):
+        pane = f"output\n✶ Brewing…\n{self._TIP}\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) == "Brewing…"
+
+    def test_tip_row_and_cut_notice_row(self, chrome: str):
+        """In a narrow pane the notice is cut to the pane width, not right-aligned."""
+        pane = f"output\n✶ Brewing…\n{self._TIP}\n{self._CUT_NOTICE}\n{chrome}"
+        assert parse_status_line(pane) == "Brewing…"
+
+    def test_service_rows_in_any_order(self, chrome: str):
+        pane = f"✶ Brewing…\n{self._NOTICE}\n{self._TIP}\n{chrome}"
+        assert parse_status_line(pane) == "Brewing…"
+
+    def test_three_rows_between_is_too_many(self, chrome: str):
+        pane = f"✶ Brewing…\nrow one\nrow two\nrow three\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_notice_row_idle(self, chrome: str):
+        """Notice row with ordinary output above it: no status."""
+        pane = f"some output\n● Tool result\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_tool_result_row_is_not_a_status(self, chrome: str):
+        """An idle pane ending in a tool result row has no status."""
+        pane = f"● Bash(ls)\n  ⎿  file.txt\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_indented_bullet_past_service_row_is_not_a_status(self, chrome: str):
+        """Past a service row the spinner must be in column 0."""
+        pane = f"  · bullet point…\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_line_without_ellipsis_past_service_row_is_not_a_status(self, chrome: str):
+        """Past a service row a status line must have its ellipsis."""
+        pane = f"✻ Doing work\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    # ── the plain-asterisk spinner frame ──
+
+    def test_ascii_spinner_frame(self, chrome: str):
+        pane = f"output\n* Wrangling… (2s · ↓ 16 tokens)\n{chrome}"
+        assert parse_status_line(pane) == "Wrangling… (2s · ↓ 16 tokens)"
+
+    def test_ascii_spinner_frame_above_service_rows(self, chrome: str):
+        pane = f"output\n* Wrangling…\n{self._TIP}\n{self._CUT_NOTICE}\n{chrome}"
+        assert parse_status_line(pane) == "Wrangling…"
+
+    @pytest.mark.parametrize(
+        "bullet",
+        [
+            pytest.param("* bullet point", id="no_ellipsis"),
+            pytest.param("  * indented, with dots…", id="indented"),
+        ],
+    )
+    def test_asterisk_bullet_is_not_a_status(self, bullet: str, chrome: str):
+        pane = f"some output\n{bullet}\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    # ── the summary left when a turn ends ──
+
+    @pytest.mark.parametrize(
+        "summary",
+        [
+            "✻ Cooked for 3s · done 2:38 PM",
+            "✻ Sautéed for 2s · done 2:55 PM",
+            "✻ Brewed for 1m 5s",
+            "✻ Crunched for 7s",
+        ],
+    )
+    def test_turn_summary_is_not_a_status(self, summary: str, chrome: str):
+        pane = f"  last line of the reply\n\n{summary}\n\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_turn_summary_under_notice_row(self, chrome: str):
+        pane = f"✻ Cooked for 3s · done 2:38 PM\n{self._NOTICE}\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_status_with_for_and_ellipsis_is_kept(self, chrome: str):
+        pane = f"output\n✻ Waiting for 2s…\n{chrome}"
+        assert parse_status_line(pane) == "Waiting for 2s…"
+
+    # ── the footer's busy hint ──
+
+    def test_busy_footer_without_status_line(self):
+        """While a reply streams the spinner row is hidden; the footer still says busy."""
+        pane = f"  streamed reply text\n{self._BUSY_CHROME}"
+        assert parse_status_line(pane) == BUSY_STATUS
+
+    def test_status_line_wins_over_busy_footer(self):
+        pane = f"output\n✻ Wrangling… (8s · ↓ 527 tokens)\n{self._BUSY_CHROME}"
+        assert parse_status_line(pane) == "Wrangling… (8s · ↓ 527 tokens)"
+
+    def test_turn_summary_with_busy_footer(self):
+        pane = f"✻ Cooked for 3s · done 2:38 PM\n{self._BUSY_CHROME}"
+        assert parse_status_line(pane) == BUSY_STATUS
+
+    def test_busy_hint_in_output_is_ignored(self, chrome: str):
+        pane = f"  press esc to interrupt the run\n{chrome}"
+        assert parse_status_line(pane) is None
+
+    def test_busy_hint_in_prompt_box_is_ignored(self):
+        pane = (
+            f"output\n{self._SEPARATOR}\n❯ esc to interrupt\n{self._SEPARATOR}\n"
+            "  [Opus 4.6] Context: 50%\n"
+        )
         assert parse_status_line(pane) is None
 
     def test_uses_fixture(self, sample_pane_status_line: str):
@@ -341,3 +477,99 @@ class TestClaudeCode2_1_311Screens:
         usage = parse_usage_output(pane)
         assert usage is not None
         assert usage.parsed_lines == ["42% used"]
+
+    def test_status_line_above_tip_and_cut_notice_rows_w80(self):
+        pane = self._pane("status_working_tip_cut_notice_w80.txt")
+        assert parse_status_line(pane) == "Leavening… (1s · ↓ 2 tokens)"
+
+    def test_turn_summary_is_not_a_status_w80(self):
+        assert parse_status_line(self._pane("turn_done_w80.txt")) is None
+
+
+class TestClaudeCode2_1_326Screens:
+    """Real panes captured on Claude Code 2.1.326 (`ccbot selfcheck` and a probe)."""
+
+    @staticmethod
+    def _pane(name: str) -> str:
+        from pathlib import Path
+
+        return (
+            Path(__file__).parent / "fixtures" / "panes" / "2.1.326" / name
+        ).read_text()
+
+    def test_usage_tab_is_parsed(self):
+        from ccbot.terminal_parser import parse_usage_output
+
+        usage = parse_usage_output(self._pane("usage_api_billing.txt"))
+        assert usage is not None
+        assert "Session" in usage.parsed_lines
+        assert any(line.startswith("Estimated cost:") for line in usage.parsed_lines)
+        assert not any("Esc to" in line for line in usage.parsed_lines)
+
+    def test_usage_tab_is_a_settings_dialog(self):
+        from ccbot.terminal_parser import extract_interactive_content
+
+        content = extract_interactive_content(self._pane("usage_api_billing.txt"))
+        assert content is not None
+        assert content.name == "Settings"
+
+    def test_model_picker_is_a_settings_dialog(self):
+        from ccbot.terminal_parser import extract_interactive_content
+
+        content = extract_interactive_content(self._pane("model_picker.txt"))
+        assert content is not None
+        assert content.name == "Settings"
+        assert "Select model" in content.content
+
+    def test_idle_prompt_has_chrome_and_no_dialog(self):
+        from ccbot.terminal_parser import extract_interactive_content, has_chrome
+
+        pane = self._pane("startup_prompt.txt")
+        assert has_chrome(pane) is True
+        assert extract_interactive_content(pane) is None
+
+    def test_bash_permission_prompt(self):
+        from ccbot.terminal_parser import extract_interactive_content
+
+        content = extract_interactive_content(self._pane("permission_bash.txt"))
+        assert content is not None
+        assert content.name == "PermissionPrompt"
+        assert "Do you want to proceed?" in content.content
+        assert "Esc to cancel" in content.content
+
+    def test_ask_user_question(self):
+        from ccbot.terminal_parser import extract_interactive_content
+
+        content = extract_interactive_content(self._pane("ask_user_question.txt"))
+        assert content is not None
+        assert content.name == "AskUserQuestion"
+        assert "Pick a color" in content.content
+        assert "Enter to select" in content.content
+
+    def test_plan_approval_is_an_interactive_ui(self):
+        from ccbot.terminal_parser import extract_interactive_content
+
+        assert extract_interactive_content(self._pane("exit_plan_mode.txt")) is not None
+
+    def test_status_line_above_notice_row(self):
+        pane = self._pane("status_working_notice.txt")
+        assert parse_status_line(pane) == "Befuddling…"
+
+    def test_status_line_above_tip_and_notice_rows(self):
+        pane = self._pane("status_working_tip_notice.txt")
+        assert parse_status_line(pane) == "Brewing…"
+
+    def test_status_line_above_tip_and_cut_notice_rows_w80(self):
+        pane = self._pane("status_working_tip_cut_notice_w80.txt")
+        assert parse_status_line(pane) == "Wrangling…"
+
+    def test_ascii_spinner_frame_w80(self):
+        pane = self._pane("status_ascii_spinner_w80.txt")
+        assert parse_status_line(pane) == "Wrangling…"
+
+    def test_streaming_reply_reports_busy_w80(self):
+        pane = self._pane("status_streaming_busy_footer_w80.txt")
+        assert parse_status_line(pane) == BUSY_STATUS
+
+    def test_turn_summary_is_not_a_status_w80(self):
+        assert parse_status_line(self._pane("turn_done_w80.txt")) is None

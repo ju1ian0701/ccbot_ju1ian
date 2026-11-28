@@ -1,0 +1,24 @@
+
+ ▐▛███▛█   Claude Code v2.1.311
+▝▜██████▀  Sonnet 5.5 · API Usage Billing
+ ▝▝   ▝▝   /tmp/ccbot-selfcheck-qocjk4oz
+
+
+❯ привет
+
+● Привет! Чем могу помочь?
+
+✻ Baked for 1s · done 3:08 PM
+
+❯ Напиши 300 слов про tmux
+
+●
+
+✶ Leavening… (1s · ↓ 2 tokens)
+  ⎿  Tip: Just want the answer? Run /focus now to hide the steps along the way
+  tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and re…
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  🤖 Sonnet 5.5 | 📁 ccbot-selfcheck-qocjk4oz | ⚡️ 11.5% · 23.1k tokens
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 2 agents
