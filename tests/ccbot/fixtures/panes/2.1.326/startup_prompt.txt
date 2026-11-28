@@ -1,0 +1,45 @@
+
+▗▟▂███▂█▄  Claude Code v2.1.326
+ ▜██████▘  Sonnet 5.5 · API Usage Billing
+ ▝▝   ▝▝   /tmp/ccbot-selfcheck-kb_9ssod
+
+  Updated: 37 features, 358 fixes, 157 other changes
+  code.claude.com/docs/en/changelog for details
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                    ◐ medium · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  🤖 Sonnet 5.5 | 📁 ccbot-selfcheck-kb_9ssod | ⚡️ - · - tokens
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 2 agents

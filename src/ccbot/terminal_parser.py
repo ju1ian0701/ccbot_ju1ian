@@ -5,7 +5,7 @@ Parses captured tmux pane content to detect:
     RestoreCheckpoint, LoginMethod) via regex-based UIPattern matching with
     top/bottom delimiters.
   - Login flow screens (sign-in URL, code prompt).
-  - Status line (spinner characters + working text) by scanning from bottom up.
+  - Status line (spinner characters + working text, or the footer's busy hint).
 
 All Claude Code text patterns live here. To support a new UI type or
 a changed Claude Code version, edit UI_PATTERNS / STATUS_SPINNERS.
@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 # Newest Claude Code version these patterns were verified against. Bump it after
 # running the self-check (/health, startup warning) on a new version.
-TESTED_CLAUDE_CODE = "2.1.311"
+TESTED_CLAUDE_CODE = "2.1.326"
 
 
 @dataclass
@@ -274,18 +274,41 @@ def is_login_code_prompt(pane_text: str) -> bool:
 # Spinner characters Claude Code uses in its status line
 STATUS_SPINNERS = frozenset(["·", "✻", "✽", "✶", "✳", "✢"])
 
+# Some terminals draw one spinner frame as a plain asterisk. It is accepted only
+# in column 0 of a line that has an ellipsis, so "* item" bullets never match.
+_ASCII_SPINNER = "*"
+
 # Chrome separator: a line made only of ``─``, at least this long, looked for
 # in the last _CHROME_SEARCH_LINES lines of the pane.
 _CHROME_MIN_WIDTH = 20
 _CHROME_SEARCH_LINES = 10
+
+# Rows that may sit between the status line and the separator: a tip under the
+# spinner ("  ⎿  Tip: ...") and a notice ("◐ medium · /effort", tmux hints;
+# right-aligned, or cut to the pane width in narrow panes).
+_MAX_SERVICE_ROWS = 2
+
+# "Cooked for 3s · done 2:38 PM": the summary Claude Code leaves when a turn ends.
+_RE_TURN_SUMMARY = re.compile(r"^\S+ for \d+[smh]\b")
+
+# Footer hint shown (Claude Code 2.1.326+) for as long as a turn is running,
+# also while the reply streams and the spinner row is hidden.
+_BUSY_FOOTER_HINT = "esc to interrupt"
+# Status reported when only the footer hint shows that Claude is working.
+BUSY_STATUS = "Working…"
+
+
+def _is_chrome_separator(line: str) -> bool:
+    """True for a line made only of ``─``, at least _CHROME_MIN_WIDTH long."""
+    stripped = line.strip()
+    return len(stripped) >= _CHROME_MIN_WIDTH and all(c == "─" for c in stripped)
 
 
 def _find_chrome_index(lines: list[str]) -> int | None:
     """Index of the topmost chrome separator near the bottom of the pane."""
     search_start = max(0, len(lines) - _CHROME_SEARCH_LINES)
     for i in range(search_start, len(lines)):
-        stripped = lines[i].strip()
-        if len(stripped) >= _CHROME_MIN_WIDTH and all(c == "─" for c in stripped):
+        if _is_chrome_separator(lines[i]):
             return i
     return None
 
@@ -301,15 +324,34 @@ def has_chrome(pane_text: str) -> bool:
     return _find_chrome_index(pane_text.split("\n")) is not None
 
 
+def _footer_is_busy(lines: list[str], chrome_idx: int) -> bool:
+    """True if the footer under the prompt box carries the busy hint.
+
+    Only rows below the last separator are checked, so the hint typed into the
+    prompt or printed in Claude's output does not count.
+    """
+    last_separator = chrome_idx
+    for i in range(len(lines) - 1, chrome_idx, -1):
+        if _is_chrome_separator(lines[i]):
+            last_separator = i
+            break
+    return any(_BUSY_FOOTER_HINT in line for line in lines[last_separator + 1 :])
+
+
 def parse_status_line(pane_text: str) -> str | None:
-    """Extract the Claude Code status line from terminal output.
+    """Extract Claude Code's working status from terminal output.
 
-    The status line (spinner + working text) appears immediately above
-    the chrome separator (a full line of ``─`` characters).  We locate
-    the separator first, then check the line just above it — this avoids
-    false positives from ``·`` bullets in Claude's regular output.
+    The status line (spinner + working text) sits just above the chrome
+    separator (a full line of ``─`` characters), with at most a tip row and
+    a notice row in between.  We locate the separator first and look only at
+    the few lines above it — this avoids false positives from ``·`` bullets
+    in Claude's regular output.  The summary left when a turn ends
+    ("Cooked for 3s · done") is not a status.
 
-    Returns the text after the spinner, or None if no status line found.
+    When no status line is on screen (it is hidden while a reply streams)
+    but the footer still shows the busy hint, BUSY_STATUS is returned.
+
+    Returns the status text, or None if Claude is not working.
     """
     if not pane_text:
         return None
@@ -322,14 +364,28 @@ def parse_status_line(pane_text: str) -> str | None:
         return None  # No chrome visible — can't determine status
 
     # Check lines just above the separator (skip blanks, up to 4 lines)
+    skipped_rows = 0
     for i in range(chrome_idx - 1, max(chrome_idx - 5, -1), -1):
-        line = lines[i].strip()
+        raw = lines[i]
+        line = raw.strip()
         if not line:
             continue
-        if line[0] in STATUS_SPINNERS:
-            return line[1:].strip()
-        # First non-empty line above separator isn't a spinner → no status
-        return None
+        if skipped_rows == 0 and line[0] in STATUS_SPINNERS:
+            # Directly above the separator: the status line or the turn summary
+            text = line[1:].strip()
+            if "…" not in text and _RE_TURN_SUMMARY.match(text):
+                break
+            return text
+        # Anywhere else it must look exactly like a status line: spinner in
+        # column 0 and an ellipsis after the verb.
+        if (raw[0] in STATUS_SPINNERS or raw[0] == _ASCII_SPINNER) and "…" in raw:
+            return raw[1:].strip()
+        if skipped_rows == _MAX_SERVICE_ROWS:
+            break
+        skipped_rows += 1
+
+    if _footer_is_busy(lines, chrome_idx):
+        return BUSY_STATUS
     return None
 
 

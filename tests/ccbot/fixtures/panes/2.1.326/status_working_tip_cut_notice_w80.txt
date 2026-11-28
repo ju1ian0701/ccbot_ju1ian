@@ -1,0 +1,24 @@
+
+ ▐▛███▛█   Claude Code v2.1.326
+▝▜██████▀  Sonnet 5.5 · API Usage Billing
+ ▝▝   ▝▝   /tmp/ccbot-selfcheck-z_ssgj9n
+
+
+❯ привет
+
+● Привет! Чем могу помочь?
+
+✻ Cogitated for 2s · done 3:06 PM
+
+❯ Напиши 300 слов про tmux
+
+
+
+✻ Wrangling…
+  ⎿  Tip: Use /memory to view and manage Claude memory
+  tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and re…
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  🤖 Sonnet 5.5 | 📁 ccbot-selfcheck-z_ssgj9n | ⚡️ 11.5% · 23.1k tokens
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← 2 agen…

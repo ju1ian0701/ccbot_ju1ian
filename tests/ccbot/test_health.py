@@ -28,6 +28,12 @@ from ccbot.health import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _pinned_tested_version(monkeypatch):
+    """Pin the tested Claude Code version so these tests survive version bumps."""
+    monkeypatch.setattr(health, "TESTED_CLAUDE_CODE", "2.1.311")
+
+
 class TestPollingHealth:
     def test_mark_ok_resets_failures_and_updates_last_ok(self):
         h = PollingHealth(started_at=0.0, last_ok=0.0)
