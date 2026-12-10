@@ -136,6 +136,8 @@ class TestHookWithoutTmuxPane:
         }
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
         monkeypatch.delenv("TMUX_PANE", raising=False)
+        # hook_main() exits early for headless sessions (sdk-*); don't inherit it.
+        monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
 
         with caplog.at_level(logging.WARNING, logger="ccbot.hook"):
             hook_main()
