@@ -196,6 +196,9 @@ def _try_extract(lines: list[str], pattern: UIPattern) -> InteractiveUIContent |
 # ── Public API ───────────────────────────────────────────────────────────
 
 
+_RE_TRUST_FOOTER = re.compile(r"^\s*Enter to confirm")
+
+
 def extract_interactive_content(pane_text: str) -> InteractiveUIContent | None:
     """Extract content from an interactive UI in terminal output.
 
@@ -209,6 +212,10 @@ def extract_interactive_content(pane_text: str) -> InteractiveUIContent | None:
     for pattern in UI_PATTERNS:
         result = _try_extract(lines, pattern)
         if result:
+            if result.name == "TrustFolder" and not _RE_TRUST_FOOTER.match(lines[-1]):
+                # Claude Code exits without clearing the screen after "No",
+                # so the dialog stays above the shell prompt: it is stale.
+                continue
             return result
     return None
 
@@ -229,8 +236,10 @@ def trust_dialog_selection(pane_text: str) -> str | None:
     "no" for "No, exit", "yes" for "Yes, I trust this folder", None when the
     highlighted line is neither (including when no dialog is shown).
     """
-    if not pane_text:
+    if not pane_text or not pane_text.strip():
         return None
+    if not _RE_TRUST_FOOTER.match(pane_text.strip().split("\n")[-1]):
+        return None  # dialog left on screen after Claude Code exited
     for line in pane_text.split("\n"):
         m = _RE_SELECTED_OPTION.match(line)
         if not m:

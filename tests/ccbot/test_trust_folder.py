@@ -211,3 +211,11 @@ class TestTrustHandler:
         keys = [c.args[1] for c in tmux.send_keys.call_args_list]
         assert "Enter" not in keys
         query.answer.assert_awaited_once()
+
+
+def test_declined_dialog_left_on_screen_is_not_interactive():
+    """After "No" Claude Code exits and the dialog stays above the shell prompt."""
+    pane = _load("trust_folder_declined.txt")
+    assert "Quick safety check" in pane
+    assert extract_interactive_content(pane) is None
+    assert trust_dialog_selection(pane) is None
