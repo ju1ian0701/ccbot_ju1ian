@@ -56,6 +56,8 @@ CB_ASK_ENTER = "aq:enter:"  # aq:enter:<window>
 CB_ASK_SPACE = "aq:spc:"  # aq:spc:<window>
 CB_ASK_TAB = "aq:tab:"  # aq:tab:<window>
 CB_ASK_REFRESH = "aq:ref:"  # aq:ref:<window>
+CB_ASK_TRUST = "aq:trust:"  # aq:trust:<window> (folder trust dialog: select Yes, Enter)
+CB_ASK_DECLINE = "aq:decl:"  # aq:decl:<window> (folder trust dialog: Escape, exit)
 
 # Session picker (resume existing session)
 CB_SESSION_SELECT = "rs:sel:"  # rs:sel:<index>
@@ -100,6 +102,8 @@ CB_ASK_PREFIXES = frozenset(
         CB_ASK_SPACE,
         CB_ASK_TAB,
         CB_ASK_REFRESH,
+        CB_ASK_TRUST,
+        CB_ASK_DECLINE,
     }
 )
 

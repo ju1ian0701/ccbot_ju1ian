@@ -5,6 +5,7 @@ Handles interactive terminal UIs displayed by Claude Code:
   - ExitPlanMode: Plan mode exit confirmation
   - Permission Prompt: Tool permission requests
   - RestoreCheckpoint: Checkpoint restoration selection
+  - TrustFolder: Folder trust dialog (two buttons instead of arrow keys)
 
 Provides:
   - Keyboard navigation (up/down/left/right/enter/esc)
@@ -23,6 +24,7 @@ from ..session import session_manager
 from ..terminal_parser import extract_interactive_content, is_interactive_ui
 from ..tmux_manager import tmux_manager
 from .callback_data import (
+    CB_ASK_DECLINE,
     CB_ASK_DOWN,
     CB_ASK_ENTER,
     CB_ASK_ESC,
@@ -31,6 +33,7 @@ from .callback_data import (
     CB_ASK_RIGHT,
     CB_ASK_SPACE,
     CB_ASK_TAB,
+    CB_ASK_TRUST,
     CB_ASK_UP,
     AskCallback,
     safe_callback_data,
@@ -87,12 +90,28 @@ def _build_interactive_keyboard(
     """Build keyboard for interactive UI navigation.
 
     ``ui_name`` controls the layout: ``RestoreCheckpoint`` omits ←/→ keys
-    since only vertical selection is needed.
+    since only vertical selection is needed. ``TrustFolder`` gets two explicit
+    buttons (trust / exit) instead of navigation keys, so no Enter is needed.
     """
     vertical_only = ui_name == "RestoreCheckpoint"
 
     def _ask(prefix: str) -> str:
         return safe_callback_data(AskCallback(prefix=prefix, window_id=window_id))
+
+    if ui_name == "TrustFolder":
+        return InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        "✅ Доверять", callback_data=_ask(CB_ASK_TRUST)
+                    ),
+                    InlineKeyboardButton(
+                        "🚪 Выйти", callback_data=_ask(CB_ASK_DECLINE)
+                    ),
+                ],
+                [InlineKeyboardButton("🔄", callback_data=_ask(CB_ASK_REFRESH))],
+            ]
+        )
 
     rows: list[list[InlineKeyboardButton]] = []
     # Row 1: directional keys
@@ -136,8 +155,8 @@ async def handle_interactive_ui(
 ) -> bool:
     """Capture terminal and send interactive UI content to user.
 
-    Handles AskUserQuestion, ExitPlanMode, Permission Prompt, and
-    RestoreCheckpoint UIs. Returns True if UI was detected and sent,
+    Handles AskUserQuestion, ExitPlanMode, Permission Prompt,
+    RestoreCheckpoint, and TrustFolder UIs. Returns True if UI was detected and sent,
     False otherwise.
     """
     ikey = (user_id, thread_id or 0)

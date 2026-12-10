@@ -2,8 +2,8 @@
 
 Parses captured tmux pane content to detect:
   - Interactive UIs (AskUserQuestion, ExitPlanMode, Permission Prompt,
-    RestoreCheckpoint, LoginMethod) via regex-based UIPattern matching with
-    top/bottom delimiters.
+    RestoreCheckpoint, LoginMethod, TrustFolder) via regex-based UIPattern
+    matching with top/bottom delimiters.
   - Login flow screens (sign-in URL, code prompt).
   - Status line (spinner characters + working text, or the footer's busy hint).
 
@@ -12,7 +12,7 @@ a changed Claude Code version, edit UI_PATTERNS / STATUS_SPINNERS.
 
 Key functions: is_interactive_ui(), extract_interactive_content(),
 parse_login_url(), is_login_code_prompt(), parse_status_line(), has_chrome(),
-strip_pane_chrome(), extract_bash_output().
+strip_pane_chrome(), extract_bash_output(), trust_dialog_selection().
 """
 
 import re
@@ -131,6 +131,15 @@ UI_PATTERNS: list[UIPattern] = [
         bottom=(),
         min_gap=1,
     ),
+    UIPattern(
+        # Folder trust dialog shown before the first run in a directory
+        name="TrustFolder",
+        top=(
+            re.compile(r"^\s*Accessing workspace:"),
+            re.compile(r"^\s*Quick safety check"),
+        ),
+        bottom=(re.compile(r"^\s*Enter to confirm"),),
+    ),
 ]
 
 
@@ -207,6 +216,32 @@ def extract_interactive_content(pane_text: str) -> InteractiveUIContent | None:
 def is_interactive_ui(pane_text: str) -> bool:
     """Check if terminal currently shows an interactive UI."""
     return extract_interactive_content(pane_text) is not None
+
+
+# ── Folder trust dialog ──────────────────────────────────────────────────
+
+_RE_SELECTED_OPTION = re.compile(r"^\s*❯\s*(.+)")
+
+
+def trust_dialog_selection(pane_text: str) -> str | None:
+    """Return the option highlighted by ❯ in the folder trust dialog.
+
+    "no" for "No, exit", "yes" for "Yes, I trust this folder", None when the
+    highlighted line is neither (including when no dialog is shown).
+    """
+    if not pane_text:
+        return None
+    for line in pane_text.split("\n"):
+        m = _RE_SELECTED_OPTION.match(line)
+        if not m:
+            continue
+        option = m.group(1)
+        if "No, exit" in option:
+            return "no"
+        if "Yes, I trust" in option:
+            return "yes"
+        return None
+    return None
 
 
 # ── Login flow ───────────────────────────────────────────────────────────
