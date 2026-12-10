@@ -26,6 +26,7 @@
 ├──────────────────────┴──────────────────────────────────────────────┤
 │  terminal_parser.py                                                 │
 │  - Detect interactive UIs (AskUserQuestion, ExitPlanMode, etc.)    │
+│  - TrustFolder: folder trust dialog → 2 buttons (no arrow keys)    │
 │  - Parse status line (spinner + working text)                      │
 └──────────┬──────────────────────────────────────────────────────────┘
            │                              │
@@ -90,7 +91,7 @@ Handler modules (handlers/):
   message_queue.py    ─ Per-user queue + worker (merge, status dedup)
   status_polling.py   ─ Background status line polling (1s interval)
   response_builder.py ─ Response pagination and formatting
-  interactive_ui.py   ─ AskUserQuestion / ExitPlanMode / Permission UI
+  interactive_ui.py   ─ AskUserQuestion / ExitPlanMode / Permission / TrustFolder UI
   directory_browser.py─ Directory selection + session picker UI for new topics
   cleanup.py          ─ Topic state cleanup on close/delete
   callback_data.py    ─ Callback data constants
