@@ -1,0 +1,24 @@
+IS_SANDBOX=1 claude --dangerously-skip-permissions
+minion2@srv1434314:~/tmp2$ IS_SANDBOX=1 claude --dangerously-skip-permissions
+
+────────────────────────────────────────────────────────────────────────────────
+ Accessing workspace:
+
+ /home/minion2/tmp2
+
+ Quick safety check: Is this a project you created or one you trust? (Like your
+ own code, a well-known open source project, or work from your team). If not,
+ take a moment to review what's in this folder first.
+
+ Claude Code'll be able to read, edit, and execute files here.
+
+ Security guide
+
+ ❯ No, exit
+   Yes, I trust this folder
+
+ Enter to confirm · Esc to cancel
+
+Claude Code didn't start because this folder isn't trusted.
+Run claude again and choose Yes, or run it in another folder.
+minion2@srv1434314:~/tmp2$
